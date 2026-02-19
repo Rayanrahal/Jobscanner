@@ -1,0 +1,39 @@
+name: JobScanner (Free)
+
+on:
+  schedule:
+    - cron: "0 8 * * *"    # 10:00 AM CET
+    - cron: "0 13 * * *"   # 3:00 PM CET
+    - cron: "0 17 * * *"   # 7:00 PM CET
+  workflow_dispatch:        # manual trigger
+
+permissions:
+  contents: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install requests beautifulsoup4 lxml
+          pip install python-jobspy || echo "jobspy install failed, continuing without it"
+
+      - name: Run scanner
+        run: python scanner.py
+
+      - name: Commit updated jobs.json
+        run: |
+          git config user.name "JobScanner Bot"
+          git config user.email "bot@jobscanner"
+          git add public/jobs.json
+          git diff --cached --quiet || git commit -m "scan: $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push
